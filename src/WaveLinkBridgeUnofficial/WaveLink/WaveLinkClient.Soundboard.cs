@@ -25,13 +25,61 @@ public sealed partial class WaveLinkClient
 	/// <summary>Category reference meaning the sounds without a category.</summary>
 	public const string UncategorizedCategory = "uncategorized";
 
+	private readonly PlaybackEstimator _playback = new();
+	private readonly Dictionary<string, string> _lastShufflePick = new(StringComparer.OrdinalIgnoreCase);
 	private SoundboardState _soundboard = SoundboardState.Unknown;
 	private int _soundRefreshRunning;
+	private long _soundUpdates;
+	private long _progressUpdates;
+	private string? _lastSoundChangedKeys;
 
-	/// <summary>Raised after the Soundboard cache changes. The argument is true when the set of sounds,
-	/// their names or categories changed (what a sound list shows), false when only play state moved.
-	/// Handlers must never throw; a throwing handler is logged and dropped.</summary>
-	public event Action<bool>? SoundboardChanged;
+	/// <summary>Raised after the Soundboard cache changes; see <see cref="SoundboardChange"/>. Progress
+	/// ticks raise it with both flags false. Handlers must never throw; a throwing handler is logged
+	/// and dropped.</summary>
+	public event Action<SoundboardChange>? SoundboardChanged;
+
+	/// <summary>Cache-only view of one sound for its button: never connects, never throws.</summary>
+	public SoundPlayback? GetSoundPlayback(string soundRef)
+	{
+		lock (_cacheLock)
+		{
+			var sound = FindSound(_soundboard, soundRef);
+			if (sound is null)
+			{
+				return null;
+			}
+
+			var now = DateTimeOffset.UtcNow;
+			return sound.IsPlaying
+				? new SoundPlayback(sound, _playback.Progress(sound.Id, now), _playback.RemainingSeconds(sound.Id, now))
+				: new SoundPlayback(sound, null, null);
+		}
+	}
+
+	/// <summary>The sound Wave Link last picked for a shuffle of <paramref name="categoryRef"/>, if any.</summary>
+	public string? LastShufflePick(string categoryRef)
+	{
+		lock (_cacheLock)
+		{
+			return _lastShufflePick.TryGetValue(categoryRef, out string? id) ? id : null;
+		}
+	}
+
+	/// <summary>One diagnostics line for the status action.</summary>
+	internal string SoundboardStatusLine()
+	{
+		lock (_cacheLock)
+		{
+			string support = _soundboard.Supported switch
+			{
+				true => _soundboard.Sounds.Count + " sounds, " + _soundboard.Categories.Count + " categories",
+				false => "not available in this Wave Link",
+				null => "not read yet",
+			};
+			return "Soundboard: " + support + "; sound updates: " + _soundUpdates + " (" + _progressUpdates + " with progress)"
+				+ (_lastSoundChangedKeys is null ? "" : "; last soundChanged fields: " + _lastSoundChangedKeys);
+		}
+	}
 
 	/// <summary>Non-throwing cache read; never connects.</summary>
 	public SoundboardState ReadSoundboard()
@@ -96,9 +144,18 @@ public sealed partial class WaveLinkClient
 		}
 
 		var result = await RpcAsync("triggerRandomSound", request, cancellationToken).ConfigureAwait(false);
-		return result.ValueKind == JsonValueKind.Object && result.TryGetProperty("id", out var idEl) && idEl.ValueKind == JsonValueKind.String
+		string? picked = result.ValueKind == JsonValueKind.Object && result.TryGetProperty("id", out var idEl) && idEl.ValueKind == JsonValueKind.String
 			? idEl.GetString()
 			: null;
+		if (picked is not null)
+		{
+			lock (_cacheLock)
+			{
+				_lastShufflePick[categoryRef] = picked;
+			}
+		}
+
+		return picked;
 	}
 
 	/// <summary>Cache-only play state for buttons: null when the sound is unknown or nothing was loaded.</summary>
@@ -209,13 +266,23 @@ public sealed partial class WaveLinkClient
 	private void ApplySoundboard(SoundboardState next)
 	{
 		bool layoutChanged;
+		bool playStateChanged;
 		lock (_cacheLock)
 		{
 			layoutChanged = !SameLayout(_soundboard, next);
+			var before = _soundboard.Sounds.GroupBy(s => s.Id, StringComparer.OrdinalIgnoreCase)
+				.ToDictionary(g => g.Key, g => g.First().IsPlaying, StringComparer.OrdinalIgnoreCase);
+			playStateChanged = next.Sounds.Any(s => before.TryGetValue(s.Id, out bool was) ? was != s.IsPlaying : s.IsPlaying)
+				|| before.Any(b => b.Value && next.Sounds.All(s => !string.Equals(s.Id, b.Key, StringComparison.OrdinalIgnoreCase)));
 			_soundboard = next;
+			var now = DateTimeOffset.UtcNow;
+			foreach (var sound in next.Sounds)
+			{
+				_playback.Observe(sound.Id, sound.IsPlaying, sound.Progress, now);
+			}
 		}
 
-		RaiseSoundboardChanged(layoutChanged);
+		RaiseSoundboardChanged(new SoundboardChange(layoutChanged, playStateChanged));
 	}
 
 	/// <summary>Runs on the receive loop: must never await an RPC. A <c>soundChanged</c> for an id we
@@ -244,14 +311,14 @@ public sealed partial class WaveLinkClient
 				return true;
 
 			case "soundChanged":
-				if (!MergeSound(@params, out bool layoutChanged))
+				if (!MergeSound(@params, out var change))
 				{
 					var token = _shutdown.Token;
 					_ = Task.Run(() => BestEffortRefreshSoundsAsync(token), token);
 					return true;
 				}
 
-				RaiseSoundboardChanged(layoutChanged);
+				RaiseSoundboardChanged(change);
 				return true;
 
 			default:
@@ -260,9 +327,9 @@ public sealed partial class WaveLinkClient
 	}
 
 	/// <summary>Applies a partial <c>soundChanged</c>. False when the id is not in the cache.</summary>
-	private bool MergeSound(JsonElement @params, out bool layoutChanged)
+	private bool MergeSound(JsonElement @params, out SoundboardChange change)
 	{
-		layoutChanged = false;
+		change = default;
 		if (!@params.TryGetProperty("id", out var idEl) || idEl.GetString() is not { } id)
 		{
 			return true;
@@ -270,6 +337,8 @@ public sealed partial class WaveLinkClient
 
 		lock (_cacheLock)
 		{
+			_soundUpdates++;
+			_lastSoundChangedKeys = string.Join(",", @params.EnumerateObject().Select(p => p.Name));
 			var list = _soundboard.Sounds.ToList();
 			int index = list.FindIndex(s => string.Equals(s.Id, id, StringComparison.OrdinalIgnoreCase));
 			if (index < 0)
@@ -289,20 +358,30 @@ public sealed partial class WaveLinkClient
 				IsPlaying = @params.TryGetProperty("isPlaying", out var playingEl) && playingEl.ValueKind is JsonValueKind.True or JsonValueKind.False
 					? playingEl.GetBoolean()
 					: existing.IsPlaying,
+				Progress = ReadProgress(@params) ?? existing.Progress,
 			};
 
-			layoutChanged = updated.Name != existing.Name || updated.CategoryId != existing.CategoryId;
+			bool hasProgress = ReadProgress(@params).HasValue;
+			if (hasProgress)
+			{
+				_progressUpdates++;
+			}
+
+			change = new SoundboardChange(
+				updated.Name != existing.Name || updated.CategoryId != existing.CategoryId,
+				updated.IsPlaying != existing.IsPlaying);
 			list[index] = updated;
 			_soundboard = _soundboard with { Sounds = list };
+			_playback.Observe(updated.Id, updated.IsPlaying, hasProgress ? updated.Progress : null, DateTimeOffset.UtcNow);
 			return true;
 		}
 	}
 
-	private void RaiseSoundboardChanged(bool layoutChanged)
+	private void RaiseSoundboardChanged(SoundboardChange change)
 	{
 		try
 		{
-			SoundboardChanged?.Invoke(layoutChanged);
+			SoundboardChanged?.Invoke(change);
 		}
 		catch (Exception ex)
 		{
@@ -335,11 +414,17 @@ public sealed partial class WaveLinkClient
 				id,
 				sound.TryGetProperty("friendlyName", out var nameEl) && nameEl.ValueKind == JsonValueKind.String ? nameEl.GetString() ?? id : id,
 				sound.TryGetProperty("categoryId", out var categoryEl) && categoryEl.ValueKind == JsonValueKind.String ? categoryEl.GetString() : null,
-				sound.TryGetProperty("isPlaying", out var playingEl) && playingEl.ValueKind == JsonValueKind.True));
+				sound.TryGetProperty("isPlaying", out var playingEl) && playingEl.ValueKind == JsonValueKind.True,
+				ReadProgress(sound)));
 		}
 
 		return list;
 	}
+
+	private static double? ReadProgress(JsonElement element) =>
+		element.TryGetProperty("progress", out var progressEl) && progressEl.ValueKind == JsonValueKind.Number
+			? progressEl.GetDouble()
+			: null;
 
 	internal static IReadOnlyList<SoundCategoryState> ParseCategories(JsonElement result)
 	{

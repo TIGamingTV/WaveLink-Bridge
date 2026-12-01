@@ -67,8 +67,16 @@ public sealed record Snapshot(
 public sealed record KnownChannel(string Id, string Name, IReadOnlyList<string> MixIds);
 
 /// <summary>One Wave Link Soundboard sound (<c>getSounds</c>). <c>CategoryId</c> is null for a sound
-/// without a category. Artwork is deliberately not kept: it is not needed to trigger a sound.</summary>
-public sealed record SoundState(string Id, string Name, string? CategoryId, bool IsPlaying);
+/// without a category. <c>Progress</c> is Wave Link's 0..1 playback position, when it sent one.
+/// Artwork is deliberately not kept: it is not needed to trigger a sound.</summary>
+public sealed record SoundState(string Id, string Name, string? CategoryId, bool IsPlaying, double? Progress = null);
+
+/// <summary>What a Soundboard button shows: the sound, and while it plays, progress and the remaining
+/// time (null until the sound's length has been measured, see <see cref="PlaybackEstimator"/>).</summary>
+public sealed record SoundPlayback(SoundState Sound, double? Progress, double? RemainingSeconds);
+
+/// <summary>What a Soundboard change touched: the list a profile/dropdown shows, and/or play state.</summary>
+public readonly record struct SoundboardChange(bool LayoutChanged, bool PlayStateChanged);
 
 /// <summary>One Soundboard category (<c>getSoundCategories</c>).</summary>
 public sealed record SoundCategoryState(string Id, string Name);

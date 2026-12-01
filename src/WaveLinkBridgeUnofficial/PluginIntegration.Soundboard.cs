@@ -1,6 +1,7 @@
 using System.Text.Json;
 using MacroDeck.Plugin.Protocol.Handshake;
 using MacroDeck.Sdk.Profiles;
+using MacroDeck.Sdk.Widgets;
 using WaveLinkBridgeUnofficial.WaveLink;
 
 namespace WaveLinkBridgeUnofficial;
@@ -84,12 +85,41 @@ public sealed partial class PluginIntegration
 		}
 	}
 
-	private void OnSoundboardChanged(bool layoutChanged)
+	private void OnSoundboardChanged(SoundboardChange change)
 	{
-		// Play-state ticks do not change the profile; only membership, names or categories do.
-		if (layoutChanged)
+		// Progress ticks change neither the profile nor a button's play state: the 1 s icon poll draws
+		// the counter. Starts, stops and renames are pushed so a button reacts at once.
+		if (change.LayoutChanged)
 		{
 			_catalogNotifier?.CatalogChanged(CapabilityKinds.VirtualProfiles, reason: "soundboard changed");
+		}
+
+		if (change.LayoutChanged || change.PlayStateChanged)
+		{
+			_ = InvalidateSoundIconsAsync();
+		}
+	}
+
+	private async Task InvalidateSoundIconsAsync()
+	{
+		IWidgetApi? widgets;
+		lock (_sync)
+		{
+			widgets = _widgets;
+		}
+
+		if (widgets is null)
+		{
+			return;
+		}
+
+		try
+		{
+			await widgets.InvalidateIconAsync(WaveLinkBridgeUnofficial.Actions.PlaySoundAction.ActionId).ConfigureAwait(false);
+		}
+		catch (Exception ex)
+		{
+			_logger.Debug(ex, "Soundboard icon invalidation was not delivered; the icon poll catches up.");
 		}
 	}
 

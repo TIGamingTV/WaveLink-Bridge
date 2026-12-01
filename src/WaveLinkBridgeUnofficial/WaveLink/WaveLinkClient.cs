@@ -612,6 +612,7 @@ public sealed partial class WaveLinkClient : IAsyncDisposable
 			builder.AppendLine(CultureInfo.InvariantCulture, $"{snapshot.Channels.Count} channels, {snapshot.Mixes.Count} mixes, {snapshot.Inputs.Count} inputs, {snapshot.Outputs.Count} outputs");
 		}
 
+		builder.AppendLine(SoundboardStatusLine());
 		builder.AppendLine(CultureInfo.InvariantCulture, $"RPC calls: {calls} ({ok} ok, {failed} failed)");
 		builder.AppendLine(CultureInfo.InvariantCulture, $"Connections: {connects}, drops: {drops}");
 		if (since.HasValue)
