@@ -24,6 +24,7 @@ public sealed partial class PluginIntegration : IPluginIntegration, IVariablePro
 	private readonly IPluginCatalogNotifier? _catalogNotifier;
 	private readonly object _sync = new();
 	private IVariableSink? _sink;
+	private MacroDeck.Sdk.Widgets.IWidgetApi? _widgets;
 	private HashSet<string> _pushedChannelSet = new(StringComparer.OrdinalIgnoreCase);
 	private long _pushBatches;
 	private long _pushValues;
@@ -91,6 +92,11 @@ public sealed partial class PluginIntegration : IPluginIntegration, IVariablePro
 	public Task InitializeAsync(IIntegrationContext context)
 	{
 		_logger.Information("Initialized.");
+		lock (_sync)
+		{
+			_widgets = context?.Widgets;
+		}
+
 		return _client.StartAsync();
 	}
 

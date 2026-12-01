@@ -78,7 +78,7 @@ No configuration is needed: the plugin discovers Wave Link's port from its
 | Toggle channel effect | channel, effect, toggle/enable/disable | effect list follows the selected channel |
 | Set input gain | input, gain 0–100, mute mode | gain and mute are independent; leave either alone |
 | Set output | output, volume, mute mode, set-as-main | volume/mute/main-output switch in one press |
-| Play soundboard sound | mode (play/shuffle), sound or category | Play: one sound; Shuffle: Wave Link picks a random sound from a category. Multi-state: playing/stopped |
+| Play soundboard sound | mode (play/shuffle), sound or category | Play: one sound; Shuffle: Wave Link picks a random sound from a category. Draws its own button (title, countdown). Multi-state: playing/stopped |
 | Show Wave Link status | nothing | reports diagnostics; always answers, even offline |
 
 Every channel/mix/effect/input/output picker accepts a raw id typed by hand,
@@ -160,12 +160,32 @@ two ways:
   random sound out of all sounds, one category, or the uncategorized ones.
   Set the button to multi-state and it shows playing vs stopped.
 
+### Button title and countdown
+
+A *Play soundboard sound* button can draw itself: the sound's name (the
+category's name for Shuffle), and while the sound plays a small remaining-time
+counter (`0:07`) with a progress bar along the bottom. To turn it on, adopt the
+action as the button's **icon provider** in the button editor (Macro Deck offers
+this on the action when you add it). Leave the button's own label empty, or it
+is drawn as well. The image is transparent, so your background colour shows.
+
+Wave Link reports playback only as progress (0–100 %), not as a length, so the
+countdown is measured. The first time a sound plays, the counter shows `-:--`
+for about half a second, until the plugin has seen how fast progress moves.
+After that the plugin knows the sound's length, and the next play counts down
+from the first update. The counter refreshes once a second (Macro Deck's
+fastest icon poll). If Wave Link never sends progress, the counter stays at
+`-:--`. *Show Wave Link status* has a `Soundboard:` line that shows how many
+updates arrived with progress. Titles use a built-in pixel font: accents are
+folded (é → e) and emoji are left out.
+
 What a press does to a sound that is already playing (stop, restart, play over
 itself, loop) is that sound's playback mode in the Wave Link Soundboard, and the
 output it plays on is set there too — same as Elgato's own Stream Deck action.
 The protocol calls (`getSounds`, `getSoundCategories`, `triggerSound`,
 `triggerRandomSound` and the `sound*Changed` notifications) are the ones Elgato's
-Stream Deck plugin uses. Sound artwork is not shown on buttons yet.
+Stream Deck plugin uses. Sound artwork is not shown on buttons yet, and the
+Soundboard profile's buttons show the name only (no countdown).
 
 ## Multi-state mute buttons
 
@@ -179,6 +199,7 @@ icon). State refreshes on the host's widget cadence (a few seconds), same as var
 ```
 src/WaveLinkBridgeUnofficial/   the plugin (C#/.NET) - the store package
   WaveLink/                     localhost JSON-RPC client: connection, cache, diagnostics
+  Rendering/                    Soundboard button images (pixel font, PNG encoder)
   Actions/                      10 actions + shared dropdown/error plumbing
   Localization/Strings.resx     every user-facing string (single language so far)
   manifest.json                 identity, icon, per-platform entrypoints
