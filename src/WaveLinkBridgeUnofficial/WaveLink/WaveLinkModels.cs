@@ -65,3 +65,22 @@ public sealed record Snapshot(
 
 /// <summary>Last-known channel for catalog binding: id, display name, and mix ids.</summary>
 public sealed record KnownChannel(string Id, string Name, IReadOnlyList<string> MixIds);
+
+/// <summary>One Wave Link Soundboard sound (<c>getSounds</c>). <c>CategoryId</c> is null for a sound
+/// without a category. Artwork is deliberately not kept: it is not needed to trigger a sound.</summary>
+public sealed record SoundState(string Id, string Name, string? CategoryId, bool IsPlaying);
+
+/// <summary>One Soundboard category (<c>getSoundCategories</c>).</summary>
+public sealed record SoundCategoryState(string Id, string Name);
+
+/// <summary>Soundboard cache. <c>Supported</c> is null until Wave Link has been asked, false when it
+/// answered <c>getSounds</c> with an error (a Wave Link build without the Soundboard).
+/// <c>CategoriesSupported</c> likewise for <c>getSoundCategories</c> (needed for shuffle by category).</summary>
+public sealed record SoundboardState(
+	bool? Supported,
+	bool CategoriesSupported,
+	IReadOnlyList<SoundState> Sounds,
+	IReadOnlyList<SoundCategoryState> Categories)
+{
+	public static SoundboardState Unknown { get; } = new(null, false, [], []);
+}

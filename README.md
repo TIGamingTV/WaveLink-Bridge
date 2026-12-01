@@ -26,9 +26,11 @@ accepts local clients, and the plugin finds its port on its own.
 
 ## Features
 
-- **9 actions**: set/adjust/mute channel volume, set/toggle mix master,
+- **10 actions**: set/adjust/mute channel volume, set/toggle mix master,
   toggle channel FX, set input gain, set output (volume, mute, switch main
-  output), and a status action for troubleshooting.
+  output), play a Soundboard sound, and a status action for troubleshooting.
+- **Ready-made Soundboard profile**: every sound in Wave Link's Soundboard as its
+  own button, with nothing to configure (see [Soundboard](#soundboard)).
 - **Per-action mix routing**: Overall (master), All mixes, or one mix — your
   Monitor and Stream mixes are controlled independently.
 - **Live dropdowns**: channels, mixes, effects, inputs and outputs are read from
@@ -76,6 +78,7 @@ No configuration is needed: the plugin discovers Wave Link's port from its
 | Toggle channel effect | channel, effect, toggle/enable/disable | effect list follows the selected channel |
 | Set input gain | input, gain 0–100, mute mode | gain and mute are independent; leave either alone |
 | Set output | output, volume, mute mode, set-as-main | volume/mute/main-output switch in one press |
+| Play soundboard sound | mode (play/shuffle), sound or category | Play: one sound; Shuffle: Wave Link picks a random sound from a category. Multi-state: playing/stopped |
 | Show Wave Link status | nothing | reports diagnostics; always answers, even offline |
 
 Every channel/mix/effect/input/output picker accepts a raw id typed by hand,
@@ -139,6 +142,31 @@ absolute values.
   unavailable and resumes on its own; only an id that never named a channel is
   dropped.
 
+## Soundboard
+
+Wave Link's built-in Soundboard (needs a Wave Link version that has it; built
+against 3.5.0.5259) comes into Macro Deck
+two ways:
+
+- **The *Wave Link Soundboard* profile** — pick it like any other profile and
+  every Soundboard sound is already there as a button, labelled with its name,
+  in Wave Link's order (5 per row). Press to play. It follows the Soundboard
+  on its own: add, rename or remove a sound in Wave Link and the profile
+  updates. It is a plugin-provided (virtual) profile, so it is read-only; it
+  only appears once Wave Link reports a Soundboard.
+- **The *Play soundboard sound* action** — for sounds on your own profiles,
+  mixed with other buttons and styled your way. *Play* triggers one sound
+  (picked from a dropdown of your Soundboard); *Shuffle* lets Wave Link pick a
+  random sound out of all sounds, one category, or the uncategorized ones.
+  Set the button to multi-state and it shows playing vs stopped.
+
+What a press does to a sound that is already playing (stop, restart, play over
+itself, loop) is that sound's playback mode in the Wave Link Soundboard, and the
+output it plays on is set there too — same as Elgato's own Stream Deck action.
+The protocol calls (`getSounds`, `getSoundCategories`, `triggerSound`,
+`triggerRandomSound` and the `sound*Changed` notifications) are the ones Elgato's
+Stream Deck plugin uses. Sound artwork is not shown on buttons yet.
+
 ## Multi-state mute buttons
 
 *Mute channel* and *Mute mix* drive button state: set the button to multi-state
@@ -151,12 +179,13 @@ icon). State refreshes on the host's widget cadence (a few seconds), same as var
 ```
 src/WaveLinkBridgeUnofficial/   the plugin (C#/.NET) - the store package
   WaveLink/                     localhost JSON-RPC client: connection, cache, diagnostics
-  Actions/                      9 actions + shared dropdown/error plumbing
+  Actions/                      10 actions + shared dropdown/error plumbing
   Localization/Strings.resx     every user-facing string (single language so far)
   manifest.json                 identity, icon, per-platform entrypoints
   macrodeck-build.json          one publish target per declared entrypoint
 tests/WaveLinkBridgeUnofficial.Tests/
-                                harness tests: build, wiring, offline behaviour
+                                harness tests: build, wiring, offline behaviour,
+                                and Soundboard wire payloads against a fake Wave Link
 ```
 
 ## Building
