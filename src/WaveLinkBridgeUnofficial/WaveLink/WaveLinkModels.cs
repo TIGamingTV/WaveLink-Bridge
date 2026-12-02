@@ -73,7 +73,7 @@ public sealed record SoundState(string Id, string Name, string? CategoryId, bool
 
 /// <summary>What a Soundboard button shows: the sound, and while it plays, progress and the remaining
 /// time (null until the sound's length has been measured, see <see cref="PlaybackEstimator"/>).</summary>
-public sealed record SoundPlayback(SoundState Sound, double? Progress, double? RemainingSeconds);
+public sealed record SoundPlayback(SoundState Sound, double? Progress, double? RemainingSeconds, double? LengthSeconds = null);
 
 /// <summary>What a Soundboard change touched: the list a profile/dropdown shows, and/or play state.</summary>
 public readonly record struct SoundboardChange(bool LayoutChanged, bool PlayStateChanged);

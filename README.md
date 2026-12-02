@@ -154,13 +154,24 @@ two ways:
   on its own: add, rename or remove a sound in Wave Link and the profile
   updates. It is a plugin-provided (virtual) profile, so it is read-only; it
   only appears once Wave Link reports a Soundboard.
+- **The *Soundboard sound* widget** — a dedicated widget for one sound. Add it
+  from the widget picker and choose the sound in its settings. The tile shows
+  the sound's name on a `#6b6b6b` face (background and text colour can be
+  changed in the widget's appearance), plays the sound on press, and while it
+  plays shows the time left (`0:07`) and a progress bar. The countdown runs on
+  the deck itself, so it ticks smoothly without the plugin sending an update
+  every second.
 - **The *Play soundboard sound* action** — for sounds on your own profiles,
   mixed with other buttons and styled your way. *Play* triggers one sound
   (picked from a dropdown of your Soundboard); *Shuffle* lets Wave Link pick a
   random sound out of all sounds, one category, or the uncategorized ones.
   Set the button to multi-state and it shows playing vs stopped.
 
-### Button title and countdown
+### Button title and countdown (action)
+
+The *Soundboard sound* widget above is the recommended way to get a title and
+countdown; the action's icon-provider mode below is kept for existing buttons.
+
 
 A *Play soundboard sound* button can draw itself: the sound's name (the
 category's name for Shuffle), and while the sound plays a small remaining-time
@@ -174,8 +185,9 @@ countdown is measured. The first time a sound plays, the counter shows `-:--`
 for about half a second, until the plugin has seen how fast progress moves.
 After that the plugin knows the sound's length, and the next play counts down
 from the first update. The counter refreshes once a second (Macro Deck's
-fastest icon poll). If Wave Link never sends progress, the counter stays at
-`-:--`. *Show Wave Link status* has a `Soundboard:` line that shows how many
+fastest icon poll). If Wave Link never sends progress, the length is learned
+from how long a play lasts instead: the first play of a sound shows no
+countdown, and once it has played to the end, later plays count down. *Show Wave Link status* has a `Soundboard:` line that shows how many
 updates arrived with progress. Titles use a built-in pixel font: accents are
 folded (é → e) and emoji are left out.
 

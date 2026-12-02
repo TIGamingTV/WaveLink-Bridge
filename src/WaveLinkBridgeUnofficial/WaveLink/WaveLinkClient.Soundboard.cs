@@ -51,7 +51,7 @@ public sealed partial class WaveLinkClient
 
 			var now = DateTimeOffset.UtcNow;
 			return sound.IsPlaying
-				? new SoundPlayback(sound, _playback.Progress(sound.Id, now), _playback.RemainingSeconds(sound.Id, now))
+				? new SoundPlayback(sound, _playback.Progress(sound.Id, now), _playback.RemainingSeconds(sound.Id, now), _playback.KnownLength(sound.Id))
 				: new SoundPlayback(sound, null, null);
 		}
 	}

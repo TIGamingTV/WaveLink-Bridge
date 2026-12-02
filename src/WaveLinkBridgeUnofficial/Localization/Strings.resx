@@ -307,4 +307,28 @@
   <data name="Errors.SoundboardUnsupported" xml:space="preserve">
     <value>This Wave Link version has no Soundboard. Update Wave Link to a version with the Soundboard.</value>
   </data>
+  <data name="Widgets.Sound.Name" xml:space="preserve">
+    <value>Soundboard sound</value>
+  </data>
+  <data name="Widgets.Sound.Description" xml:space="preserve">
+    <value>One Wave Link Soundboard sound as a button: shows the sound's name, plays it on press, and counts down the time left while it plays.</value>
+  </data>
+  <data name="Widgets.Sound.SoundDescription" xml:space="preserve">
+    <value>The Soundboard sound this button plays. The button shows its name.</value>
+  </data>
+  <data name="Widgets.Sound.PickSound" xml:space="preserve">
+    <value>Pick a sound</value>
+  </data>
+  <data name="Widgets.Sound.NotFound" xml:space="preserve">
+    <value>Sound not found</value>
+  </data>
+  <data name="Widgets.Sound.NotConnected" xml:space="preserve">
+    <value>Wave Link not connected</value>
+  </data>
+  <data name="Widgets.Sound.Sample" xml:space="preserve">
+    <value>Soundboard sound</value>
+  </data>
+  <data name="Widgets.Sound.NoSounds" xml:space="preserve">
+    <value>No Soundboard sounds found. Is Wave Link running?</value>
+  </data>
 </root>
